@@ -1,106 +1,55 @@
-/**
- * 
- * public class investment
- * 
- * parameters:
- * 1. symbol
- * 2. name
- * 3. quanity
- * 4. price
- * 5. bookValue
- * 6. oldPrice
- * 7. sellqty
- * 8. type
- * 
- * 
- */
-public class Investment {
-    public String symbol;
-    public String name;
-    public int quantity;
-    public double price;
-    public double bookValue;
-    private double oldPrice;
-    public int sellqty;
-    public String type;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 
-    public Investment(String symbol, String name, int quantity, double price, String type) {
+/** One holding, including the money rules for buying and selling it. */
+public abstract class Investment {
+    private final String symbol;
+    private final String name;
+    private int quantity;
+    private BigDecimal price = BigDecimal.ZERO;
+    private BigDecimal bookValue = BigDecimal.ZERO;
+
+    protected Investment(String symbol, String name) {
         this.symbol = symbol;
         this.name = name;
-        this.quantity = quantity;
-        this.price = price;
-        this.type = type;
     }
 
-    public String getSymbol() {
-        return symbol;
+    public abstract String getType();
+    protected abstract BigDecimal buyFee();
+    protected abstract BigDecimal sellFee();
+
+    private static BigDecimal value(int units, BigDecimal unitPrice) {
+        return unitPrice.multiply(BigDecimal.valueOf(units)).setScale(2, RoundingMode.HALF_UP);
     }
 
-    public double getOldPrice() {
-        return oldPrice;
+    public void buy(int units, BigDecimal unitPrice) {
+        quantity = Math.addExact(quantity, units);
+        price = unitPrice;
+        bookValue = bookValue.add(value(units, unitPrice)).add(buyFee());
     }
 
-    public String getName() {
-        return name;
+    /** Returns the gain or loss made on this sale. */
+    public BigDecimal sell(int units, BigDecimal unitPrice) {
+        if (units <= 0 || units > quantity) {
+            throw new IllegalArgumentException("You can sell between 1 and " + quantity + " units.");
+        }
+        BigDecimal cost = bookValue.multiply(BigDecimal.valueOf(units))
+                .divide(BigDecimal.valueOf(quantity), 2, RoundingMode.HALF_UP);
+        quantity -= units;
+        price = unitPrice;
+        bookValue = bookValue.subtract(cost);
+        return value(units, unitPrice).subtract(sellFee()).subtract(cost);
     }
 
-    public int getQuantity() {
-        return quantity;
+    /** Gain if the whole holding were sold at the current price. */
+    public BigDecimal unrealizedGain() {
+        return value(quantity, price).subtract(sellFee()).subtract(bookValue);
     }
 
-    public double getPrice() {
-        return price;
-    }
-
-    public double getBookValue() {
-        return bookValue;
-    }
-
-    public int getSellQty() {
-        return sellqty;
-    }
-
-    public String getType() {
-        return type;
-    }
-
-    public void setSymbol(String symbol) {
-        this.symbol = symbol;
-    }
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public void setQuantity(int quantity) {
-        this.quantity = quantity;
-    }
-
-    public void setPrice(double price) {
-        this.price = price;
-    }
-
-    public void setBookValue(double bookValue) {
-        this.bookValue = bookValue;
-    }
-
-    public void setOldPrice(double oldPrice) {
-        this.oldPrice = oldPrice;
-    }
-
-    public void sellqty(int sellqty) {
-        this.sellqty = sellqty;
-    }
-
-    public String toString() {
-        return "Type : " + type + "\nSymbol : " + symbol + "\nName : " + name + "\nQuantity : " + quantity
-                + "\nPrice : " + price + "\nBook Value : " + bookValue + "\n";
-    }
-
-    public String toFileString() {
-        return type + "-" + symbol + "-" + name + "-" + quantity + "-" + price + "-" + bookValue + " ";
-    }
-
-    public void add(Investment investment) {
-    }
+    public void setPrice(BigDecimal price) { this.price = price; }
+    public String getSymbol() { return symbol; }
+    public String getName() { return name; }
+    public int getQuantity() { return quantity; }
+    public BigDecimal getPrice() { return price; }
+    public BigDecimal getBookValue() { return bookValue; }
 }
